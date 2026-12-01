@@ -46,7 +46,9 @@ final class Bridge {
                 o.put("vc", Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode);
                 o.put("vn", pi.versionName);
             } catch (Exception ignored) {}
-            o.put("upd", true);
+            boolean play = "play".equals(BuildConfig.STORE);
+            o.put("upd", !play);
+            o.put("store", BuildConfig.STORE);
             o.put("bg", bgOn(c));
             o.put("svc", WalkService.inst != null);
             return o.toString();
@@ -86,9 +88,9 @@ final class Bridge {
                 openNotifSettings(c);
             } else if ("update".equals(t)) {
                 String url = o.optString("url", "");
-                if (url.startsWith("https://github.com/jeanmunoz402-jpg/paseopet/releases/")) Updater.start(c, url);
+                if (!"play".equals(BuildConfig.STORE) && url.startsWith("https://github.com/jeanmunoz402-jpg/paseopet/releases/")) Updater.start(c, url);
             } else if ("updresume".equals(t)) {
-                Updater.resume(c);
+                if (!"play".equals(BuildConfig.STORE)) Updater.resume(c);
             } else if ("osloc".equals(t)) {
                 // Abre los ajustes para arreglar el GPS: "gps" = Ubicación del teléfono
                 // apagada; cualquier otro valor = permiso de ubicación de la app.

@@ -1,23 +1,39 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'cl.paseopet.app'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId 'cl.paseopet.app'
         minSdk 21
-        targetSdk 34
+        targetSdk 36
         versionCode Integer.parseInt(System.getenv('RUN_NUM') ?: '1')
         versionName '1.0.' + (System.getenv('RUN_NUM') ?: '1')
     }
+    buildFeatures { buildConfig true }
     signingConfigs {
+        // APK que se descarga desde paseopet.site (misma llave de siempre)
         release {
             storeFile file('release.jks')
             storePassword System.getenv('KS_PASS') ?: 'paseopet-ks'
             keyAlias 'paseopet'
             keyPassword System.getenv('KS_PASS') ?: 'paseopet-ks'
         }
+        // Llave de subida a Google Play (viene de los secretos del repositorio)
+        upload {
+            storeFile file('upload.jks')
+            storePassword System.getenv('UPLOAD_PASS') ?: ''
+            keyAlias 'upload'
+            keyPassword System.getenv('UPLOAD_PASS') ?: ''
+        }
     }
-    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+    flavorDimensions 'dist'
+    productFlavors {
+        // web: se instala desde paseopet.site y se actualiza sola
+        web { dimension 'dist'; buildConfigField 'String', 'STORE', '"web"'; signingConfig signingConfigs.release }
+        // play: Google Play se encarga de las actualizaciones
+        play { dimension 'dist'; buildConfigField 'String', 'STORE', '"play"'; signingConfig file('upload.jks').exists() ? signingConfigs.upload : null }
+    }
+    buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
 }
 dependencies {

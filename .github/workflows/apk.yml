@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v3
-        with: { gradle-version: '8.7' }
+        with: { gradle-version: '8.13' }
       - name: Llave de firma (se conserva entre compilaciones)
         id: ks
         uses: actions/cache@v4
@@ -28,14 +28,27 @@ jobs:
       - name: Crear llave si no existe
         if: steps.ks.outputs.cache-hit != 'true'
         run: keytool -genkeypair -keystore android/app/release.jks -alias paseopet -keyalg RSA -keysize 2048 -validity 10000 -storepass paseopet-ks -keypass paseopet-ks -dname "CN=PaseoPet, O=PaseoPet, C=CL"
+      - name: Llave de subida a Google Play (secreto del repositorio)
+        env: { UPLOAD_KS_B64: '${{ secrets.PLAY_UPLOAD_KS }}' }
+        run: |
+          if [ -n "$UPLOAD_KS_B64" ]; then echo "$UPLOAD_KS_B64" | base64 -d > android/app/upload.jks; echo "Llave de subida: lista" >> "$GITHUB_STEP_SUMMARY"; else echo "Sin llave de subida: el AAB de Play sale sin firmar" >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Compilar
         working-directory: android
-        env: { RUN_NUM: '${{ github.run_number }}' }
-        run: gradle assembleRelease --no-daemon --stacktrace
+        env: { RUN_NUM: '${{ github.run_number }}', UPLOAD_PASS: '${{ secrets.PLAY_UPLOAD_PASS }}' }
+        run: gradle assembleWebRelease bundlePlayRelease --no-daemon --stacktrace
+      - name: Publicar AAB para Google Play
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          N=${{ github.run_number }}
+          cp android/app/build/outputs/bundle/playRelease/app-play-release.aab PaseoPet-play.aab
+          SIGNED=$([ -f android/app/upload.jks ] && echo "firmado con la llave de subida" || echo "SIN FIRMAR")
+          gh release delete play-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create play-latest PaseoPet-play.aab --prerelease --title "PaseoPet para Google Play 1.0.$N" --notes "Archivo AAB para subir a Google Play Console. Código de versión $N, versión 1.0.$N, $SIGNED. Commit: ${GITHUB_SHA:0:12}."
+          rm -f android/app/upload.jks
       - name: Publicar APK
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk PaseoPet.apk
+          cp android/app/build/outputs/apk/web/release/app-web-release.apk PaseoPet.apk
           SHA=$(keytool -list -v -keystore android/app/release.jks -storepass paseopet-ks | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //')
           echo "SHA256 de la firma: $SHA" | tee -a "$GITHUB_STEP_SUMMARY"
           N=${{ github.run_number }}
