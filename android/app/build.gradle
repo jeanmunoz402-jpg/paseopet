@@ -31,7 +31,7 @@ android {
         // web: se instala desde paseopet.site y se actualiza sola
         web { dimension 'dist'; buildConfigField 'String', 'STORE', '"web"'; signingConfig signingConfigs.release }
         // play: Google Play se encarga de las actualizaciones
-        play { dimension 'dist'; buildConfigField 'String', 'STORE', '"play"'; signingConfig file('upload.jks').exists() ? signingConfigs.upload : null }
+        play { dimension 'dist'; buildConfigField 'String', 'STORE', '"play"'; if (file('upload.jks').exists()) { signingConfig signingConfigs.upload } }
     }
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
