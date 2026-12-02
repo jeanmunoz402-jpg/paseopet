@@ -5953,9 +5953,9 @@ function loginScreen(o={}){LOGIN_SHOWN=true;return new Promise(resolve=>{const o
    ${instOffer()?`<button class="btn big o" id="obApk" style="width:100%"><i class="pe pe-phone"></i> ${isIOS()?'Agregar la app a tu iPhone':'Descargar la app para Android'}</button>`:''}
    <div class="t2 blinktxt" style="color:var(--gold)">${u?'TU PERRO TE ESPERA':'TOCA «¡JUGAR AHORA!»'}</div></div>`;
    {const oa=$('#obApk');if(oa)oa.onclick=openInstall}
-   const gc=$('#gCont');if(gc)gc.onclick=()=>{coinSfx();resolve(u)};
+   const gc=$('#gCont');if(gc)gc.onclick=()=>{coinSnd();resolve(u)};
    const gg=$('#gGuest');if(gg)gg.onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Preparando tu partida…';const r0=await (FBINIT_P||fbInit());if(!r0||!r0.ok){FBINIT_P=null;draw('No se pudo conectar. Revisa tu conexión a internet y vuelve a tocar el botón.');return}
-     try{const r=await FBAUTH.signInAnonymously();FBUSER=r.user;coinSfx();resolve(r.user)}catch(err){const c=err&&err.code||'';draw(c==='auth/operation-not-allowed'||c==='auth/admin-restricted-operation'?'El modo invitado todavía no está activo. Entra con Gmail por ahora.':fbErr(err))}};
+     try{const r=await FBAUTH.signInAnonymously();FBUSER=r.user;coinSnd();resolve(r.user)}catch(err){const c=err&&err.code||'';draw(c==='auth/operation-not-allowed'||c==='auth/admin-restricted-operation'?'El modo invitado todavía no está activo. Entra con Gmail por ahora.':fbErr(err))}};
    const gi=$('#gIn');if(gi)gi.onclick=async e=>{
      const b=e.currentTarget;b.disabled=true;const sp=b.querySelector('span');if(sp)sp.textContent='Conectando con Gmail…';else b.textContent='Conectando con Gmail…';
      const r0=await (FBINIT_P||fbInit());
@@ -5965,7 +5965,7 @@ function loginScreen(o={}){LOGIN_SHOWN=true;return new Promise(resolve=>{const o
        return}
      const prov=new firebase.auth.GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
      if(FBUSER&&FBUSER.isAnonymous){try{await FBAUTH.signOut()}catch(_){}FBUSER=null}
-     try{const r=await FBAUTH.signInWithPopup(prov);FBUSER=r.user;coinSfx();resolve(r.user)}catch(err){const c=err&&err.code||'';
+     try{const r=await FBAUTH.signInWithPopup(prov);FBUSER=r.user;coinSnd();resolve(r.user)}catch(err){const c=err&&err.code||'';
        const framed=embedInfo().framed;
        if(c==='auth/popup-blocked'&&framed)draw('El navegador bloqueó la ventana de Gmail. Permite las ventanas emergentes para esta página y vuelve a tocar el botón.');
        else if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/web-storage-unsupported'].includes(c)&&!framed){try{await FBAUTH.signInWithRedirect(prov);return}catch(e2){draw(fbErr(e2))}}
@@ -6690,7 +6690,7 @@ function coverScreen(){return new Promise(resolve=>{const ob=$('#ob');ob.hidden=
     playScreenWipe(()=>{cancelAnimationFrame(raf);ob.classList.remove('obc');resolve(v)});
   };
   if(isApp()){const b=$('#cvFull');if(b)b.innerHTML='<span>▶ ENTRAR</span>';const rq=document.querySelector('.cv-req');if(rq)rq.textContent='★ APP INSTALADA ★';const st=document.querySelector('.cv-start');if(st)st.textContent='TOCA ENTRAR PARA COMENZAR'}
-  const fb=$('#cvFull');if(fb)fb.onclick=()=>{if(isApp()){unlockAudio();coinSfx();finish('app');return}unlockAudio();coinSfx();goFullscreen().then(r=>{if(r==='tab'&&!inAppName()){$('#cvMsg').innerHTML='<div class="banner small">Abrimos PaseoPet en pantalla completa en una pestaña nueva. Continúa allí para iniciar sesión con Gmail. <button class="btn sm" id="cvHere" style="margin-top:8px;width:100%">Seguir aquí</button></div>';const h=$('#cvHere');if(h)h.onclick=()=>finish('here')}else finish('fs')})};
+  const fb=$('#cvFull');if(fb)fb.onclick=()=>{if(isApp()){unlockAudio();coinSnd();finish('app');return}unlockAudio();coinSnd();goFullscreen().then(r=>{if(r==='tab'&&!inAppName()){$('#cvMsg').innerHTML='<div class="banner small">Abrimos PaseoPet en pantalla completa en una pestaña nueva. Continúa allí para iniciar sesión con Gmail. <button class="btn sm" id="cvHere" style="margin-top:8px;width:100%">Seguir aquí</button></div>';const h=$('#cvHere');if(h)h.onclick=()=>finish('here')}else finish('fs')})};
 })}
 
 /* ================= OBJETOS SOLO EN LAS CALLES ================= */
@@ -6743,7 +6743,8 @@ const VIB={item:[80,40,80],km:[400,150,400],sniff:[60,50,60,50,60,50,220],fast:[
 function vib(k){try{navigator.vibrate&&navigator.vibrate(VIB[k]||k)}catch(e){}}
 function waterSfx(){if(S&&S.sound===false)return;const ac=audioCtx();if(!ac)return;const t0=ac.currentTime+.03;
   for(let i=0;i<3;i++){const t=t0+i*.17;const o=ac.createOscillator();o.type='sine';o.frequency.setValueAtTime(360+i*80,t);o.frequency.exponentialRampToValueAtTime(1050+i*160,t+.09);const g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.55,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.13);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.15)}}
-function coinSfx(){try{coinFly()}catch(e){}if(S&&S.sound===false)return;const ac=audioCtx();if(!ac)return;const t0=ac.currentTime+.02;[988,1319].forEach((f,i)=>{const t=t0+i*.08;const o=ac.createOscillator();o.type='square';o.frequency.value=f;const g=ac.createGain();g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.0001,t+(i?.3:.08));o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.32)})}
+function coinSnd(){coinSfx.noFly=1;try{coinSfx()}finally{coinSfx.noFly=0}}
+function coinSfx(){if(!coinSfx.noFly)try{coinFly()}catch(e){}if(S&&S.sound===false)return;const ac=audioCtx();if(!ac)return;const t0=ac.currentTime+.02;[988,1319].forEach((f,i)=>{const t=t0+i*.08;const o=ac.createOscillator();o.type='square';o.frequency.value=f;const g=ac.createGain();g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.0001,t+(i?.3:.08));o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.32)})}
 const PACE={'pequeño':[2.5,4.5],mediano:[3,5],grande:[3.5,5.5]};
 function paceRange(){const r=(PACE[S.pet.size]||PACE.mediano).slice();const age=S.pet.born?(Date.now()-new Date(S.pet.born))/31557600000:3;if(age>9||age<1)r[1]-=.5;return r}
 const fmtKmh=v=>v.toFixed(1).replace('.',',');
