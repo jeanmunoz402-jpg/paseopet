@@ -21,16 +21,32 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 
-/** Servicio en primer plano: mantiene vivo el GPS durante el paseo aunque la pantalla esté apagada. */
+/** Servicio en primer plano: GPS nativo del teléfono. Entrega cada punto a la web en vivo
+ *  (antes de pasear y durante el paseo) y lo guarda aunque la pantalla esté apagada. */
 public class WalkService extends Service implements LocationListener {
     static volatile boolean walking = false;
+    static volatile boolean warm = false;
+    private boolean listening = false;
     static WalkService inst;
     static String petName = "tu perro";
     static final ArrayList<double[]> PTS = new ArrayList<>();
     private LocationManager lm;
 
-    static boolean hasLoc(Context c) {
+    static boolean hasFine(Context c) {
         return Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+    static boolean hasCoarse(Context c) {
+        return Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+    /** Algún permiso de ubicación (preciso o aproximado). */
+    static boolean hasLoc(Context c) { return hasFine(c) || hasCoarse(c); }
+
+    /** La web pide GPS antes de pasear (pantalla Pasear): enciende o apaga la escucha. */
+    static void setWarm(Context c, boolean on) {
+        warm = on;
+        WalkService s = inst;
+        if (s != null) s.listen();
+        else if (on) ensure(c);
     }
 
     /** Se llama al abrir la app (en primer plano), así el servicio puede iniciar sin restricciones. */
@@ -80,6 +96,55 @@ public class WalkService extends Service implements LocationListener {
         inst = this;
         lm = (LocationManager) getSystemService(LOCATION_SERVICE);
         goForeground();
+        listen();
+    }
+
+    /** Escucha el GPS real (satélites) y, para el primer punto, la red; solo mientras se necesita. */
+    private void listen() {
+        boolean want = (walking || warm) && hasLoc(this);
+        try {
+            if (want && !listening) {
+                boolean any = false;
+                if (hasFine(this) && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0f, this, Looper.getMainLooper());
+                    any = true;
+                }
+                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000, 0f, this, Looper.getMainLooper());
+                    any = true;
+                }
+                listening = any;
+                if (any) {
+                    Location best = null;
+                    for (String pr : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
+                        try {
+                            Location l = lm.getLastKnownLocation(pr);
+                            if (l != null && System.currentTimeMillis() - l.getTime() < 60000 && (best == null || l.getAccuracy() < best.getAccuracy())) best = l;
+                        } catch (SecurityException | IllegalArgumentException ignored) {}
+                    }
+                    if (best != null) push(best);
+                }
+            } else if (!want && listening) {
+                lm.removeUpdates(this);
+                listening = false;
+            }
+        } catch (SecurityException | IllegalArgumentException e) {
+            listening = false;
+        }
+    }
+
+    private void push(Location l) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("t", "fix");
+            o.put("lat", l.getLatitude());
+            o.put("lng", l.getLongitude());
+            o.put("acc", l.hasAccuracy() ? l.getAccuracy() : 30);
+            o.put("ts", l.getTime());
+            o.put("p", l.getProvider());
+            if (l.hasSpeed()) o.put("v", l.getSpeed());
+            Bridge.reply(o.toString());
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -111,22 +176,17 @@ public class WalkService extends Service implements LocationListener {
     private void toggle(boolean on) {
         if (on == walking) return;
         walking = on;
-        try {
-            if (on) {
-                synchronized (PTS) { PTS.clear(); }
-                if (hasLoc(this)) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 2f, this, Looper.getMainLooper());
-            } else {
-                lm.removeUpdates(this);
-            }
-        } catch (SecurityException | IllegalArgumentException ignored) {}
+        if (on) synchronized (PTS) { PTS.clear(); }
+        listen();
         goForeground();
     }
 
     @Override
     public void onLocationChanged(Location l) {
-        synchronized (PTS) {
+        if (walking) synchronized (PTS) {
             if (PTS.size() < 30000) PTS.add(new double[]{l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 30, l.getTime()});
         }
+        push(l);
     }
 
     @Override public void onStatusChanged(String p, int s, Bundle e) {}
@@ -135,12 +195,14 @@ public class WalkService extends Service implements LocationListener {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
+        warm = false;
         if (!walking) stopSelf();
     }
 
     @Override
     public void onDestroy() {
         try { lm.removeUpdates(this); } catch (Exception ignored) {}
+        listening = false;
         walking = false;
         if (inst == this) inst = null;
         super.onDestroy();

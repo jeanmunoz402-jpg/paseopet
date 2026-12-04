@@ -40,6 +40,8 @@ final class Bridge {
             o.put("v", 2);
             o.put("notif", notif);
             o.put("loc", WalkService.hasLoc(c));
+            o.put("fine", WalkService.hasFine(c));
+            o.put("ngps", true);
             o.put("gps", gpsOn(c));
             try {
                 android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
@@ -70,6 +72,8 @@ final class Bridge {
                 Notifs.schedule(c, o.optJSONArray("list"));
             } else if ("walk".equals(t)) {
                 WalkService.setWalking(o.optBoolean("on"), o.optString("name", null));
+            } else if ("gps".equals(t)) {
+                WalkService.setWarm(c, o.optBoolean("on"));
             } else if ("pull".equals(t)) {
                 reply(WalkService.pointsSince(o.optLong("since", 0)));
             } else if ("status".equals(t)) {
