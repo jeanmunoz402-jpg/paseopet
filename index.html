@@ -1358,6 +1358,7 @@ button.box:active{transform:scale(.98)}
 /* tarjetas: sombra suave con profundidad */
 
 @media (prefers-reduced-motion:reduce){.sheet,.sheet>*,.screen.enter,.screen.enter>*,.toast,.backdrop,.pc-stage::after,.btn::after,.seg>i::after,.nav button.on .nb::before{animation:none!important}.rip{display:none}}
+.sumprev{align-self:center;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;color:#C9BDFF;font:inherit;font-size:12px;cursor:pointer}.sumprev img{width:150px;max-width:44vw;border-radius:12px;box-shadow:0 0 0 3px #FFC93C,0 10px 24px rgba(0,0,0,.45)}
 </style>
 
 <div class="app" id="app">
@@ -3211,7 +3212,7 @@ function downscaleImg(file,max,q){return new Promise((res,rej)=>{const rd=new Fi
 function pickPhoto(camera){return new Promise(res=>{const inp=camera?$('#fileCam'):$('#fileGal');inp.value='';inp.onchange=()=>res(inp.files[0]||null);inp.click()})}
 
 /* ================= UI PRIMITIVES ================= */
-function toast(html,icon,color){const t=document.createElement('div');t.className='toast';if(color)t.style.boxShadow=`inset 0 0 0 3px ${color},4px 4px 0 rgba(0,0,0,.6)`;t.innerHTML=(icon?ico(icon):'')+`<span>${html}</span>`;$('#toasts').appendChild(t);while($('#toasts').children.length>2)$('#toasts').firstChild.remove();setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),340)},2800);try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}}
+function toast(html,icon,color){const t=document.createElement('div');t.className='toast';if(color)t.style.boxShadow=`inset 0 0 0 3px ${color},4px 4px 0 rgba(0,0,0,.6)`;t.innerHTML=(icon?ico(icon):'')+`<span>${html}</span>`;$('#toasts').appendChild(t);while($('#toasts').children.length>1)$('#toasts').firstChild.remove();setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),340)},2800);try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}}
 function sheet(html,mount){try{if(isApp()&&!(history.state&&history.state.pps))history.pushState({pps:1},'')}catch(e){}$('#sheet').innerHTML=html;[...$('#sheet').children].forEach((c,i)=>c.style.setProperty('--i',Math.min(i,10)));const sw=$('#sheetWrap');if(sw.hidden){const sh=$('#sheet');sh.style.animation='none';void sh.offsetWidth;sh.style.animation=''}sw.hidden=false;$('#sheet').scrollTop=0;hydrateIcons($('#sheet'));mount&&mount($('#sheet'))}
 let SHEET_SELFBACK=false;
 function closeSheet(fromBack){const was=!$('#sheetWrap').hidden;if(was&&!matchMedia('(prefers-reduced-motion: reduce)').matches){try{const w=$('#sheetWrap'),g=w.cloneNode(true);g.removeAttribute('id');g.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));g.classList.add('closing');const gs=g.querySelector('.sheet');if(gs)gs.scrollTop=0;w.parentNode.insertBefore(g,w.nextSibling);const so=$('#sheet').scrollTop;if(gs)gs.scrollTop=so;setTimeout(()=>g.remove(),330)}catch(e){}}$('#sheetWrap').hidden=true;gpsFixOpen=false;try{if(fromBack!==true&&was&&history.state&&history.state.pps){SHEET_SELFBACK=true;history.back()}}catch(e){}}
@@ -3479,25 +3480,23 @@ const natTag=p=>p&&p.nat?`<span class="tag nat" title="${esc(natName(p.nat))}">$
 const natFlag=p=>p&&p.nat?`<span class="natflag" title="${esc(natName(p.nat))}" aria-label="${esc(natName(p.nat))}">${flagOf(p.nat)}</span> `:'';
 /* ================= ONBOARDING ================= */
 let OB={step:1};
-function startOnboarding(){$('#nav').hidden=true;$('#ob').hidden=false;OB={step:1};renderOB();if(MODE==='firebase'&&FBUSER)setTimeout(()=>toast(`¡Hola, ${esc((FBUSER.displayName||'').split(' ')[0]||'paseador')}! Crea a tu mascota`,'paw','#2CE6A6'),400)}
+function startOnboarding(){$('#nav').hidden=true;$('#ob').hidden=false;OB={step:1};renderOB()}
 function obSteps(n){return `<div class="steps">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div>`}
 function renderOB(){const p=S.pet,ob=$('#ob');p.sex=p.sex||'macho';const st=Math.max(1,OB.step||1);OB.step=st;
-  const nav=(ok)=>st===1?`<button class="btn o big" id="obNext" style="width:100%" ${ok===false?'disabled':''}>Siguiente</button>`:`<div class="g2"><button class="btn" id="obBack">Atrás</button><button class="btn o" id="obNext" ${ok===false?'disabled':''}>${st===5?'¡A jugar!':'Siguiente'}</button></div>`;
-  if(st===1){ob.innerHTML=`${obSteps(1)}${MODE==='firebase'&&FBUSER&&!FBUSER.isAnonymous?`<div class="row small" style="gap:8px">${gIcon()}<span class="grow mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Conectado como ${esc(FBUSER.email||FBUSER.displayName||'')}</span><button class="btn sm" id="obOut">Cambiar</button></div>`:''}<div class="t1">¿QUIÉN ES TU ${p.sex==='hembra'?'COMPAÑERA':'COMPAÑERO'}?</div>
+  const nav=(ok)=>st===1?`<button class="btn o big" id="obNext" style="width:100%" ${ok===false?'disabled':''}>¡A jugar!</button><div class="mute small" style="text-align:center">Colores, meta diaria y más datos los ajustas después en su ficha.</div>`:`<div class="g2"><button class="btn" id="obBack">Atrás</button><button class="btn o" id="obNext" ${ok===false?'disabled':''}>${st===5?'¡A jugar!':'Siguiente'}</button></div>`;
+  if(st===1){ob.innerHTML=`${MODE==='firebase'&&FBUSER&&!FBUSER.isAnonymous?`<div class="row small" style="gap:8px">${gIcon()}<span class="grow mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Conectado como ${esc(FBUSER.email||FBUSER.displayName||'')}</span><button class="btn sm" id="obOut">Cambiar</button></div>`:''}<div class="t1">¿QUIÉN ES TU ${p.sex==='hembra'?'COMPAÑERA':'COMPAÑERO'}?</div>
    <div class="box hero row" style="position:relative;padding-bottom:20px"><div id="obPet">${petHTML({...p,acc:''},72,{bob:true})}</div><div class="col" style="gap:4px"><div class="row" style="gap:6px;flex-wrap:wrap"><b id="obBr">${esc((breedById(p.bid)||BREEDS[0]).n)}</b><span class="sex-tag ${p.sex==='hembra'?'hembra':'macho'}">${ico(p.sex==='hembra'?'hembra':'macho')}<span>${p.sex==='hembra'?'Hembra':'Macho'}</span></span></div><span class="mute small">PaseoPet es para perros: cada paseo cuenta para su nivel, su salud y su barrio.</span></div><div class="ground"></div></div>
    <div class="field"><label for="fName">Nombre</label><input class="inp" id="fName" maxlength="20" value="${esc(p.name)}" placeholder="${p.sex==='hembra'?'Ej: Luna':'Ej: Toby'}" autocomplete="off"></div>
    <div class="field"><label>Sexo de tu mascota</label><div class="sex-grid"><button type="button" class="sex-btn macho ${p.sex==='macho'?'on':''}" data-sex="macho">${ico('macho')}<span>Macho</span></button><button type="button" class="sex-btn hembra ${p.sex==='hembra'?'on':''}" data-sex="hembra">${ico('hembra')}<span>Hembra</span></button></div></div>
-   <div class="field"><label for="fNat">Nacionalidad</label>${natSelect('fNat',p.nat)}<span class="mute small">Para conectar con perros de tu país y de todo el mundo.</span></div>
-   <div class="field"><label>Raza</label>${breedGrid(p.bid,'bid')}<span class="mute small">¿Mestizo o no está su raza? Elige Quiltro y ajusta los colores en el siguiente paso.</span></div>
-   <div class="g2"><div class="field"><label for="fBorn">Nacimiento</label><input class="inp" id="fBorn" type="date" value="${esc(p.born)}" max="${dkey()}"></div><div class="field"><label for="fKg">Peso (kg)</label><input class="inp" id="fKg" type="number" min="0.5" max="100" step="0.1" inputmode="decimal" value="${esc(p.kg)}" placeholder="12"></div></div>
-   <div class="field"><label>Tamaño</label><div class="chips">${['pequeño','mediano','grande'].map(s=>`<button class="chip ${p.size===s?'on':''}" data-sz="${s}">${s}</button>`).join('')}</div></div>
+   <div class="field"><label>Raza</label>${breedGrid(p.bid,'bid')}<span class="mute small">¿Mestizo o no está su raza? Elige Quiltro y ajusta sus colores después en su ficha.</span></div>
    ${nav(!!p.name.trim())}`;
-   const val=()=>{p.name=$('#fName').value.trim();p.born=$('#fBorn').value;p.kg=$('#fKg').value;p.nat=$('#fNat').value;$('#obNext').disabled=!p.name};
-   ['#fName','#fBorn','#fKg'].forEach(s=>$(s).oninput=val);$('#fNat').onchange=val;if(!p.nat)p.nat=$('#fNat').value;
+   const val=()=>{p.name=$('#fName').value.trim();$('#obNext').disabled=!p.name};
+   $('#fName').oninput=val;if(!p.nat)p.nat=detectNat();if(!p.size){const br0=breedById(p.bid)||BREEDS[0];p.size=br0.size}
    {const oo=$('#obOut');if(oo)oo.onclick=signOutFB}
    $$('[data-sex]').forEach(b=>b.onclick=()=>{val();p.sex=b.dataset.sex;renderOB()});
-   $$('[data-bid]').forEach(b=>b.onclick=()=>{const br=breedById(b.dataset.bid);p.bid=br.id;p.breed=br.n;p.coat=0;p.custom=false;p.size=br.size;$$('[data-bid]').forEach(x=>x.classList.toggle('on',x===b));$('#obPet').innerHTML=petHTML({...p,acc:''},72,{bob:true});$('#obBr').textContent=br.n;$$('[data-sz]').forEach(x=>x.classList.toggle('on',x.dataset.sz===p.size))});
-   $$('[data-sz]').forEach(b=>b.onclick=()=>{val();p.size=b.dataset.sz;renderOB()})}
+   $$('[data-bid]').forEach(b=>b.onclick=()=>{const br=breedById(b.dataset.bid);p.bid=br.id;p.breed=br.n;p.coat=0;p.custom=false;p.size=br.size;$$('[data-bid]').forEach(x=>x.classList.toggle('on',x===b));$('#obPet').innerHTML=petHTML({...p,acc:''},72,{bob:true});$('#obBr').textContent=br.n;});
+   const fin=$('#obNext');if(fin)fin.onclick=async()=>{val();if(!p.name)return;p.goal=p.size==='grande'?60:p.size==='pequeño'?30:45;S.onboarded=true;try{S.firstDay=dkey();setTimeout(()=>stat('new'),1500)}catch(e){}S.pet.cls='Novato';await save(true);pushProfile();$('#ob').hidden=true;startApp();boom(70)};
+   hydrateIcons(ob);ob.scrollTop=0;return}
   if(st===2){ob.innerHTML=`${obSteps(2)}<div class="t1">ELIGE SU ESTILO</div>
    <div class="box hero" style="align-items:center;position:relative;padding-bottom:22px">${petHTML(p,144,{bob:true})}<div class="row" style="gap:6px"><div class="t2">${esc(p.name)}</div><span class="sex-tag ${p.sex==='hembra'?'hembra':'macho'}">${ico(p.sex==='hembra'?'hembra':'macho')}<span>${p.sex==='hembra'?'Hembra':'Macho'}</span></span></div><div class="ground"></div></div>
    <div class="field"><label>Color de ${esc((breedById(p.bid)||BREEDS[0]).n)}</label>${coatRow(p,'coat')}</div>
@@ -3753,8 +3752,9 @@ document.addEventListener('visibilitychange',()=>{if(!NPORT)return;if(document.v
 /* ===== Novedades y versión: cada cambio publicado queda registrado (historial de GitHub) ===== */
 const NOV={l:null,load:'',t0:Date.now(),asked:false};
 async function novFetch(force){try{const c=JSON.parse(localStorage.getItem('pp_nov')||'null');if(c&&c.l&&Date.now()-c.t<(force?5:10)*60e3)return c.l}catch(e){}
+  try{const r=await fetch('novedades.json?'+Math.floor(Date.now()/60e3),{cache:'no-store'});if(r.ok){const j=await r.json();const l=(j&&Array.isArray(j.l)?j.l:[]).filter(x=>x&&x.t);if(l.length){try{localStorage.setItem('pp_nov',JSON.stringify({t:Date.now(),l}));if(j.nativa)localStorage.setItem('pp_apk_latest',JSON.stringify({n:+j.nativa,t:Date.now()}))}catch(e){}return l}}}catch(e){}
   try{const r=await fetch('https://api.github.com/repos/jeanmunoz402-jpg/paseopet/commits?sha=main&per_page=25',{cache:'no-store'});if(!r.ok)return null;const j=await r.json();
-    const l=(Array.isArray(j)?j:[]).map(c=>({s:String(c.sha||'').slice(0,7),t:String((c.commit&&c.commit.message)||'').split('\n')[0].trim(),d:(c.commit&&c.commit.committer&&c.commit.committer.date)||''})).filter(x=>x.t&&!/^Merge /.test(x.t));
+    const l=(Array.isArray(j)?j:[]).map(c=>({s:String(c.sha||'').slice(0,7),t:String((c.commit&&c.commit.message)||'').split('\n')[0].trim(),d:(c.commit&&c.commit.committer&&c.commit.committer.date)||''})).filter(x=>x.t&&!/^Merge /.test(x.t)&&x.t!=='Novedades de la app');
     try{localStorage.setItem('pp_nov',JSON.stringify({t:Date.now(),l}))}catch(e){}return l}catch(e){return null}}
 function novDate(d){try{return new Date(d).toLocaleDateString('es-CL',{day:'numeric',month:'short'})}catch(e){return''}}
 function novListHTML(l){return l.map(x=>`<div class="listrow"><div class="col" style="gap:2px"><b>${esc(x.t)}</b><span class="mute small">${esc(novDate(x.d))}</span></div></div>`).join('')}
@@ -3779,14 +3779,14 @@ const COMM=false; // muro, ranking, liga, amistades y paseadores: se vuelven a m
 document.body.classList.toggle('nocomm',!COMM);
 const UNL={map:{l:2,n:'El mapa',d:'Territorios, parques y lugares para perros cerca de ti.',i:'nMap'},care:{l:2,n:'La agenda de salud',d:'Vacunas, remedios y visitas al veterinario con recordatorios.',i:'bell'},casa:{l:3,n:'La Casita',d:'Decora la casa de tu perro con lo que encuentras al pasear.',i:'nHome'},store:{l:4,n:'La tienda',d:'Skins, auras y rastros para tu perro.',i:'moneda'},events:{l:4,n:'Eventos y desafíos',d:'Contrato semanal, eventos del mes y cofres épicos.',i:'star'},talents:{l:5,n:'Los talentos',d:'Reparte puntos para que tu perro gane más al pasear.',i:'star'}};
 function unl(k){try{return !S||!S.pet||!UNL[k]||S.pet.level>=UNL[k].l}catch(e){return true}}
-function unlGate(k){if(!k||unl(k))return true;try{toast(`${UNL[k].n} se desbloquea en el nivel ${UNL[k].l}. ¡Sal a pasear para subir!`,'star','#FFC93C')}catch(e){}return false}
+function unlGate(k){if(!k||unl(k))return true;try{toast(`${UNL[k].n} se ${/^(Los|Las) /.test(UNL[k].n)?'desbloquean':'desbloquea'} en el nivel ${UNL[k].l}. ¡Sal a pasear para subir!`,'star','#FFC93C')}catch(e){}return false}
 function unlCheck(l0,l1){try{const nw=Object.keys(UNL).filter(k=>UNL[k].l>l0&&UNL[k].l<=l1);if(!nw.length)return;S.unlNew=[...new Set([...(S.unlNew||[]),...nw])];save();setTimeout(()=>{try{toast(`¡Nuevo! Desbloqueaste ${UNL[nw[0]].n}`,'star','#FFC93C');boom(60)}catch(e){}},2600);navLocks()}catch(e){}}
 function unlOpen(k){S.unlNew=(S.unlNew||[]).filter(x=>x!==k);save();if(k==='map'||k==='store')go(k);else if(k==='care')openCare();else if(k==='talents')openTalents();else if(k==='casa'){try{CASA.open()}catch(e){}}else if(k==='events'){HOME_MORE=true;renderHome();setTimeout(()=>{const d=$('#homeMore');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'})}},60)}}
 function unlBannerHTML(){const L=(S.unlNew||[]).filter(k=>UNL[k]&&unl(k));if(!L.length)return '';return L.map(k=>`<button class="box hot row" data-unl="${k}" style="text-align:left;gap:10px">${ico(UNL[k].i).replace('<img','<img style="width:34px;height:34px"')}<div class="grow"><div class="t2" style="color:var(--gold)">¡NUEVO! ${esc(UNL[k].n.toUpperCase())}</div><div class="mute small">${esc(UNL[k].d)}</div></div><span class="tag o">ABRIR</span></button>`).join('')}
 function nextUnlHTML(){const L=Object.keys(UNL).filter(k=>!unl(k)).sort((a,b)=>UNL[a].l-UNL[b].l);if(!L.length)return '';const k=L[0],u=UNL[k],p=S.pet;const prog=Math.min(100,Math.round(100*p.xp/need(p.level)));
   return `<div class="box dark row" style="gap:10px;align-items:center"><span style="width:34px;height:34px;flex:none;display:grid;place-items:center;opacity:.55">${ico(u.i).replace('<img','<img style="width:30px;height:30px;filter:grayscale(1)"')}</span><div class="grow col" style="gap:3px;min-width:0"><span class="small"><b>Próximo: ${esc(u.n)}</b> · nivel ${u.l}</span><span class="mute small">${esc(u.d)}</span>${u.l===p.level+1?`<div class="seg sm"><i style="width:${prog}%"></i></div>`:''}</div><span class="tag">NV ${u.l}</span></div>`}
 function navLocks(){try{$$('.nav button').forEach(b=>{const k=b.dataset.tab==='map'?'map':b.dataset.tab==='store'?'store':null;const lk=!!k&&!unl(k);b.classList.toggle('lk',lk);let t=b.querySelector('.nlk');if(lk&&!t){t=document.createElement('b');t.className='nlk';b.querySelector('.nb').appendChild(t)}if(t){if(lk)t.textContent='NV'+UNL[k].l;else t.remove()}})}catch(e){}}
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#stStats')){openCreatorStats();return}const u=e.target.closest&&e.target.closest('[data-unl]');if(u){unlOpen(u.dataset.unl);return}const st=e.target.closest&&e.target.closest('#sumStory');if(st&&POST&&POST.sm){openStory(POST.sm.rec)}const gs=e.target.closest&&e.target.closest('#guestSave,#acGuestSave');if(gs)linkGoogle()});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#stStats')){openCreatorStats();return}const u=e.target.closest&&e.target.closest('[data-unl]');if(u){unlOpen(u.dataset.unl);return}const st=e.target.closest&&e.target.closest('#sumStory,#sumPrev');if(st&&POST&&POST.sm){openStory(POST.sm.rec)}const gs=e.target.closest&&e.target.closest('#guestSave,#acGuestSave');if(gs)linkGoogle()});
 /* métricas anónimas: contadores por día, sin datos personales */
 async function stat(ev){try{if(MODE!=='firebase'||!DB||!S)return;const day=dkey();S.stDone=S.stDone&&S.stDone.d===day?S.stDone:{d:day,e:{}};if(S.stDone.e[ev])return;S.stDone.e[ev]=1;save();const path='terr/st_'+day;
   await W8(path,async()=>{const r=await DB.doc(path).get();const d=r.exists?r.data():{k:'st',day};d[ev]=(d[ev]||0)+1;await DB.doc(path).set(d)})}catch(e){}}
@@ -3829,6 +3829,7 @@ document.addEventListener('pointerdown',uiRipple,true);
 /* ===== Actualización del APK ===== */
 const UPD={latest:0,st:'',shown:false,checking:false,waitPerm:false};
 async function apkLatest(){try{const c=JSON.parse(localStorage.getItem('pp_apk_latest')||'null');if(c&&c.n&&Date.now()-c.t<3*3600e3)return c.n}catch(e){}
+  try{const r=await fetch('novedades.json?'+Math.floor(Date.now()/60e3),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&+j.nativa){const n=+j.nativa;try{localStorage.setItem('pp_apk_latest',JSON.stringify({n,t:Date.now()}))}catch(e){}return n}}}catch(e){}
   try{const r=await fetch('https://api.github.com/repos/jeanmunoz402-jpg/paseopet/releases/tags/apk-latest',{cache:'no-store'});if(!r.ok)return 0;const j=await r.json();const bd=String(j.body||'')+' '+String(j.name||''),m=/Nativa (\d+)/.exec(bd)||/Compilaci[oó]n (\d+)/.exec(bd);const n=m?+m[1]:0;try{localStorage.setItem('pp_apk_latest',JSON.stringify({n,t:Date.now()}))}catch(e){}return n}catch(e){return 0}}
 async function apkUpdCheck(){if(!NAT||UPD.checking||UPD.shown||NATI.store==='play')return;UPD.checking=true;const n=await apkLatest();UPD.checking=false;UPD.latest=n;const vc=+NATI.vc||0;if(!n||(vc&&vc>=n))return;
   let snz=0;try{snz=+localStorage.getItem('pp_upd_snz')||0}catch(e){}if(Date.now()<snz)return;UPD.shown=true;
@@ -4082,7 +4083,7 @@ function hoyCardHTML(){const p=S.pet,chestDone=S.dailyChest===dkey(),e=evoOf(p.l
    <button class="btn o big" id="goWalk" style="width:100%">${ico('play','#1A0A02')}¡SALIR A PASEAR!</button>
    <div class="row between" style="margin-top:2px"><span class="lbl">Misiones de hoy · ${done}/${MIS.length}</span><span class="lbl">Nivel ${(S.mis.t||0)+1}</span></div>
    ${MIS.map(m=>{const v=Math.min(m.goal,m.id==='km'?+(+S.mis.p[m.id]||0).toFixed(1):Math.floor(S.mis.p[m.id]||0)),d=S.mis.done[m.id];return `<div class="mission">${`<span class="mic">${ico16(d?'mStar':{min:'mBoot',hex:'mFlag',item:'mChest'}[m.id]||'mStar')}</span>`}<div class="col" style="gap:5px"><div>${m.t}</div>${segBar(v/m.goal,d?'g sm':'o sm')}</div><span class="lbl" style="color:${d?'var(--mint)':'#C9BDFF'};text-align:right">${d?'OK':v+'/'+m.goal}<br>+${m.xp} XP · <b style="color:var(--gold)">+${m.coins||15}<i class="dc" aria-hidden="true"></i></b></span></div>`}).join('')}
-   <button class="btn sm" id="procStep3">${chestDone?'Cofre de hoy abierto':'Cofre del día y tienda'} · ${S.coins||0} DogCoins</button>
+   ${unl('store')?`<button class="btn sm" id="procStep3">${chestDone?'Cofre de hoy abierto':'Cofre del día y tienda'} · ${S.coins||0} DogCoins</button>`:''}
    ${streakHTML()}
    <div class="mute small">${seasonInfo()[0]} ${seasonInfo()[1]}</div></div>`}
 /* ===== premios que se sienten: monedas que vuelan ===== */
@@ -5041,6 +5042,7 @@ function confirmEnd(){if(!WK)return;const w=WK;if(w.dist<50){endWalk();return}le
    sh.querySelector('#ceNo').onclick=closeSheet;sh.querySelector('#ceYes').onclick=()=>{closeSheet();endWalk()};
    sh.querySelector('#ceDel').onclick=e=>{if(!armed){armed=true;e.currentTarget.textContent='Toca otra vez: se pierde el paseo';return}stopWatch();bgKeepAlive(false);try{wakeLock&&wakeLock.release()}catch(x){}WK=null;clearActive();$('#o-live').hidden=true;closeSheet();updateFloat();toast('Paseo descartado','trash');go('home')}})}
 /* ---- post-walk flow: 1 Resumen · 2 Foto · 3 Compartir · 4 Listo ---- */
+function sumPreview(){setTimeout(async()=>{try{const el=$('#sumPrev');if(!el||!POST||!POST.sm||!POST.sm.rec||el.dataset.ok)return;el.dataset.ok=1;if(!POST.prevUrl){const bl=await makeStoryBlob(POST.sm.rec);POST.prevUrl=URL.createObjectURL(bl)}const e2=$('#sumPrev');if(!e2)return;e2.dataset.ok=1;e2.innerHTML=`<img src="${POST.prevUrl}" alt=""><span>Tu historia está lista · toca para compartir</span>`;e2.hidden=false}catch(e){}},1200)}
 function showSummary(sm){SUM=sm;POST={step:1,sm,photo:null,imgEl:null,pix:false,tpl:'moderno',text:'',textEdited:false,published:false,shared:[],blob:null,blobUrl:null,evoShown:false,routeSaved:false};
   const ph=sm.photos&&sm.photos[0];if(ph){POST.photo=ph;const im=new Image();im.onload=()=>{if(POST&&POST.photo===ph){POST.imgEl=im;if(POST.step===2)drawPostPrev()}};im.src=ph}
   writeDiary(sm).then(t=>{sm.rec.diary=t;if(POST&&POST.sm===sm&&!POST.textEdited)POST.text=t;const d=$('#diary');if(d){d.classList.remove('blinktxt');d.textContent=t}W8(walksCol().path+'/'+sm.rec.id,()=>walksCol().doc(sm.rec.id).update({diary:t})).catch(()=>{})});
@@ -5050,11 +5052,12 @@ function renderPost(anim){const o=$('#o-sum');o.scrollTop=0;const st=POST.step;
   if(st===1)postStep1(o,anim);else if(st===2)postStep2(o);else if(st===3)postStep3(o);else postStep4(o);
   const x=$('#pX');if(x)x.onclick=()=>{POST.step=4;renderPost()};hydrateIcons(o)}
 function goStep(n){POST.step=n;renderPost()}
-function postStep1(o,anim){const sm=POST.sm,p=S.pet,r=sm.rec;
+function postStep1(o,anim){const sm=POST.sm,p=S.pet,r=sm.rec;sumPreview();
   const rewards=[...r.items.map(g=>{const d=itemById(g);return{i:g,n:d.n,c:RAR[d.r].c,s:RAR[d.r].n}}),...(sm.terr.taken?[{i:'flag',n:`${sm.terr.taken} territorios`,c:OR,s:'Conquista'}]:[]),...(sm.terr.weakened.length?[{i:'flag',n:`${sm.terr.weakened.length} debilitados`,c:'#8A93AD',s:'Ataque'}]:[]),...sm.newB.map(b=>({i:b.i,n:b.n,c:RAR[b.r].c,s:'Medalla'})),...sm.misDone.map(m=>({i:'star',n:m.t,c:'#2CE6A6',s:'Misión'})),...(sm.coins?[{i:'moneda',n:`+${sm.coins} DogCoins`,c:'#FFC93C',s:'Tienda'}]:[]),...(sm.parkRes||[]).filter(x=>x.newLead).map(x=>({i:'corona',n:x.n,c:'#FFC93C',s:'Líder del parque'})),...(sm.parkRes||[]).filter(x=>x.tierUp).map(x=>({i:'pin',n:`${x.n}: ${x.tierUp}`,c:'#4FD18B',s:`Expedición ${x.visits}`}))];
   const sp=r.splits.length?r.splits:[r.moving||r.time];const mx=Math.max(...sp),mn=Math.min(...sp);
   o.innerHTML=`${postHead()}
   <div class="col" style="align-items:center;text-align:center;gap:10px">${petHTML(p,96,{bob:true})}<div class="t1">¡GRAN PASEO, ${esc(p.name.toUpperCase())}!</div>${sm.pct>5&&S.totals.walks>1?`<span class="tag g">+${sm.pct}% vs tu promedio</span>`:''}</div>
+  <button type="button" class="sumprev" id="sumPrev" hidden aria-label="Ver y compartir tu historia"></button>
   <button class="btn o big" id="sumStory">${ico('cam')}Compartir mi paseo en historias</button>
   <div class="g3" style="text-align:center"><div class="mini"><span class="num" id="cntKm">${anim?'0,00':fmtKm(r.dist)}</span><span class="lbl">Km</span></div><div class="mini"><span class="num">${fmtTime(r.time)}</span><span class="lbl">Tiempo</span></div><div class="mini"><span class="num">${fmtPace(r.moving||r.time,r.dist)}</span><span class="lbl">Ritmo</span></div></div>
   <div class="box vio"><div class="row between"><span class="tag" id="sumLvl">NV ${anim?sm.old.level:p.level}</span><span class="num" style="font-size:18px;color:#C9BDFF" id="sumXp">+${anim?0:sm.gained} XP</span></div><div class="seg"><i id="sumBar" style="width:${(anim?sm.old.xp/need(sm.old.level):p.xp/need(p.level))*100}%"></i></div><div class="row between mute small"><span>Racha ${p.streak}${sm.mult>1?' · x'+sm.mult:''}${sm.hm&&sm.hm!==1?` · ritmo x${String(sm.hm).replace('.',',')}`:''}</span><span>${sm.firstToday?'+25 primer paseo del día':''}</span></div><div class="lvup" id="lvup" ${anim||!sm.lv?'hidden':''}>${sm.lv?`¡SUBISTE A NIVEL ${p.level}!`:''}</div></div>
@@ -5294,7 +5297,7 @@ function drawCardHD(cv){const r=CARD.rec,sh=CARD.show,col=CARD.color,t=CARD.tpl;
     const top=Math.max(H*.24,M+270),bot=H-(H>1500?560:470);route(M+20,top,W-2*M-40,bot-top,H>1500?20:16);
     if(!pts.length&&sh.dist)txt(km+' km',W/2,H*.5,200,col,'center',800);
     chips(H-(H>1500?470:400)-(H>1500?0:0));statsRow(H-(H>1500?390:330),H>1500?250:220);
-    txt('paseopet.site',W/2,H-(H>1500?64:50),30,'rgba(244,246,251,.8)','center',600,2);
+    txt('paseopet.site · @paseo.pet.cl',W/2,H-(H>1500?64:50),30,'rgba(244,246,251,.8)','center',600,2);
   }
   if(t==='mapa'){
     logo(W/2,M+52,'center');
@@ -5343,8 +5346,8 @@ function renderPack(){rollDay();const p=S.pet;
   const weeks=17,end=new Date(),startD=new Date(end);startD.setDate(end.getDate()-(weeks*7-1)+(6-((end.getDay()+6)%7)));const cells=[];for(let i=0;i<weeks*7;i++){const d=new Date(startD);d.setDate(startD.getDate()+i);const k=dkey(d),v=S.days[k]||0;cells.push(`<i class="${d>end?'':v?'l'+v:''}" style="${d>end?'opacity:.2':''}" title="${k}"></i>`)}
   const inbox=SH.reqWalker.filter(r=>['pendiente','aceptada','en_camino','paseando'].includes(r.status));
   const wts=(S.weights||[]).slice(-12);
-  $('#s-pack').innerHTML=`<div class="hdr"><div class="t1" style="flex:1">MI MANADA</div><span class="tag ${MODE==='local'?'d':'g'}">${MODE==='local'?'Sin cuenta':MODE==='firebase'?'Cuenta Google':'Compartido'}</span><button class="coinbtn" id="pkCoin" aria-label="Tienda de PaseoPet">${DC}<span>${S.coins||0}</span></button><button class="iconbtn" id="setBtn2" aria-label="Ajustes">${ico('gear')}</button></div>
-  ${dogsBoxHTML()}${angelsBoxHTML()}
+  $('#s-pack').innerHTML=`<div class="hdr"><div class="t1" style="flex:1">MI MANADA</div>${(()=>{const anon=MODE==='local'||(MODE==='firebase'&&(!FBUSER||FBUSER.isAnonymous));return `<span class="tag ${anon?'d':'g'}"${anon?' id="pkGuest" role="button" style="cursor:pointer"':''}>${anon?'Invitado · sin respaldo':MODE==='firebase'?'Cuenta Google':'Compartido'}</span>`})()}<button class="coinbtn" id="pkCoin" aria-label="Tienda de PaseoPet">${DC}<span>${S.coins||0}</span></button><button class="iconbtn" id="setBtn2" aria-label="Ajustes">${ico('gear')}</button></div>
+  ${dogsBoxHTML()}${MODE==='firebase'?inviteBoxHTML().replace('id="invGo"','id="pkInvGo"').replace('id="invSee"','id="pkInvSee"'):''}${angelsBoxHTML()}
   ${petCardHTML({edit:true})}
   <div class="box"><div class="row between"><span class="t2">Estilo</span><button class="coinbtn" id="pkStoreBtn" style="height:32px">${DC}<span>${S.coins||0} · Ir a Tienda ►</span></button></div><div class="cos">${COS.map(c=>{const ok=c.price?owned(c.id):!c.ok||c.ok(S);return `<button data-acc="${c.id}" class="${p.acc===c.id?'on':''} ${ok?'':'lock'}" aria-label="${c.n}${ok?'':c.price?' cuesta '+c.price+' DogCoins':' bloqueado: '+c.req}"><img class="spr" src="${petU({...p,acc:c.id})}" alt="">${ok?'':c.price?`<span class="cprice">${c.price}</span>`:`<img class="spr lk" src="${iconU('lock')}" alt="">`}</button>`}).join('')}</div><div class="mute small">En la <b>Tienda</b> puedes canjear tus DogCoins por <b>Skins para tu perro</b> y <b>Auras hasta Arcoíris RGB</b>.</div>
    <div class="field"><label>Color</label>${coatRow(p,'pcoat')}</div>
@@ -5730,7 +5733,7 @@ function petCardHTML(o={}){const p=S.pet,e=evoOf(p.level),frac=Math.max(0,Math.m
    <div class="care-bar">
      <button type="button" class="care-btn" id="carePet">${ico('heart')}<span>Acariciar</span></button>
      <button type="button" class="care-btn" id="careTreat">${ico('hueso')}<span>Premiar</span></button>
-     <button type="button" class="care-btn" id="careTal" style="${tLeft?'box-shadow:inset 0 0 0 2px var(--gold);color:var(--gold)':''}">${ico('star')}<span>Talentos${tLeft?` (+${tLeft})`:''}</span></button>
+     <button type="button" class="care-btn${unl('talents')?'':' locked'}" id="careTal" style="${tLeft&&unl('talents')?'box-shadow:inset 0 0 0 2px var(--gold);color:var(--gold)':''}">${ico('star')}<span>${unl('talents')?`Talentos${tLeft?` (+${tLeft})`:''}`:`Talentos · Nv ${UNL.talents.l}`}</span></button>
    </div>
    <div class="col" style="gap:6px"><div class="row between"><span class="lbl">Experiencia</span><span class="lbl" style="color:#C9BDFF">${p.xp}/${need(p.level)} XP</span></div><div class="seg xpbar"><i style="width:${(frac*100).toFixed(1)}%"></i></div>
      <div class="evotrack" aria-label="Progreso de evolución">${EVO.map((x,j)=>`<i class="${j<=e.i?'on':''} ${j===e.i?'cur':''}" style="--c:${x.c}" title="${x.n} · Nv ${x.lv}"></i>`).join('')}</div>
@@ -6398,6 +6401,7 @@ let SET_BACK='home';function openSettings(){SET_BACK=tab==='settings'?SET_BACK:t
 function wxKind(n){if(!n)return 'cloud';const c=n.code;if(c>=95)return 'storm';if((c>=71&&c<=77)||c===85||c===86)return 'snow';if(c>=51)return 'rain';if(c===45||c===48)return 'fog';if(c===3)return 'cloud';if(!n.day)return 'night';if(c===1||c===2)return 'partly';return 'sun'}
 const wxBgHTML=()=>`<div class="wxbg" style="--cloud:url(${iconU('cloud')})" aria-hidden="true"><i></i><i></i><i></i></div>`;
 function wxChipHTML(id){const n=nowWx();
+  if(!n&&WX.err)return `<span id="${id}" hidden></span>`;
   if(!n)return `<button class="wxchip" id="${id}"><img class="spr wi" src="${wxIcon24U(3,true)}" alt=""><span class="grow">${WX.loading?'Cargando clima…':WX.err?'Clima no disponible · reintentar':'Clima y patitas · toca para ver'}</span></button>`;
   const ev=evalHour(n),Lv=LVL[ev.lvl],pav=r0(pavement(n));
   return `<button class="wxchip" id="${id}" style="--lc:${Lv.c}"><img class="spr wi" src="${wxIcon24U(n.code,n.day)}" alt=""><span class="num">${r0(n.temp)}°C</span><span class="grow small">${esc(WX.loc&&WX.loc.name||'')} · Asfalto ${pav}°C</span><span class="tag ${Lv.tag}">${Lv.n}</span></button>`}
@@ -6633,10 +6637,9 @@ function coverScreen(){return new Promise(resolve=>{const ob=$('#ob');ob.hidden=
    <div class="cv-top"><img class="cv-brand" src="${APP_LOGO}" alt="PaseoPet"><div class="cv-sub">CADA PASEO ES UNA AVENTURA</div><div class="cv-wx" id="cvWx" aria-live="polite"></div></div>
    <div class="grow"></div>
    <div class="cv-btns">
-     <div class="cv-req">★ PANTALLA COMPLETA OBLIGATORIA ★</div>
-     <button class="btn o big cv-main" id="cvFull"><span>▶ ENTRAR EN PANTALLA COMPLETA</span></button>
+     <button class="btn o big cv-main" id="cvFull"><span>▶ JUGAR</span></button>
      <div id="cvMsg"></div>
-     <div class="t2 blinktxt cv-start">ACTIVA PANTALLA COMPLETA PARA CONTINUAR</div>
+     <div class="t2 blinktxt cv-start">TOCA JUGAR PARA COMENZAR</div>
      <div class="cv-sign"><span>UN JUEGO CREADO POR</span><b>Jean &quot;morningstar&quot; Muñoz</b><span>CHILE · v2.0</span></div>
    </div></div></div>`;
   const cv=$('#cvC');let raf=0,done=false;const T0=performance.now();
@@ -6708,8 +6711,11 @@ function coverScreen(){return new Promise(resolve=>{const ob=$('#ob');ob.hidden=
     const root=$('#cvRoot');if(root)root.classList.add('cv-exit');
     playScreenWipe(()=>{cancelAnimationFrame(raf);ob.classList.remove('obc');resolve(v)});
   };
-  if(isApp()){const b=$('#cvFull');if(b)b.innerHTML='<span>▶ ENTRAR</span>';const rq=document.querySelector('.cv-req');if(rq)rq.textContent='★ APP INSTALADA ★';const st=document.querySelector('.cv-start');if(st)st.textContent='TOCA ENTRAR PARA COMENZAR'}
-  const fb=$('#cvFull');if(fb)fb.onclick=()=>{if(isApp()){unlockAudio();coinSnd();finish('app');return}unlockAudio();coinSnd();goFullscreen().then(r=>{if(r==='tab'&&!inAppName()){$('#cvMsg').innerHTML='<div class="banner small">Abrimos PaseoPet en pantalla completa en una pestaña nueva. Continúa allí para iniciar sesión con Gmail. <button class="btn sm" id="cvHere" style="margin-top:8px;width:100%">Seguir aquí</button></div>';const h=$('#cvHere');if(h)h.onclick=()=>finish('here')}else finish('fs')})};
+  
+  const fb=$('#cvFull');if(fb)fb.onclick=()=>{unlockAudio();coinSnd();if(isApp()){finish('app');return}
+    /* pantalla completa opcional: se intenta en celulares, pero se entra igual si el navegador no la permite */
+    try{const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;if(rq&&fsEnabled()&&!isFull()&&matchMedia('(pointer:coarse)').matches){const r=rq.call(el,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}}catch(e){}
+    finish('here')};
 })}
 
 /* ================= OBJETOS SOLO EN LAS CALLES ================= */
@@ -7605,8 +7611,8 @@ function remindTick(){if(!S||!S.onboarded||!S.pet||WK)return;const R=remindCfg()
   const st=S.pet.streak||0;if(R.streak&&st>0&&!walkedToday()&&now.getHours()>=21&&S.remSeen.s!==k){S.remSeen.s=k;save();const m=`Tu racha de ${st} día${st>1?'s':''} con ${nm} se pierde a medianoche. ¡Aún alcanzas!`;notify(m,'fuego');if(vis)toast(m,'fuego','#FF6B2C');else if(!inApk())pushNote('Tu racha está en peligro 🔥',m,{tag:'racha',tab:'walk'})}
   swSync()}
 function remindBannerHTML(){if(!S.pet)return '';const R=remindCfg(),now=new Date();if(!R.on||walkedToday())return '';const [hh,mm]=(R.t||'19:00').split(':').map(Number);if(now.getHours()*60+now.getMinutes()<hh*60+mm)return '';
-  const st=S.pet.streak||0;return `<div class="box remindbox"><div class="row" style="gap:10px;align-items:center">${petHTML(S.pet,52,{bob:true})}<div class="grow col" style="gap:3px"><b>${esc(S.pet.name)} te está esperando</b><span class="mute small">Todavía no salen a pasear hoy. ¡Un rato basta!</span></div><button class="btn sm o" data-gowalk="1">Pasear</button></div></div>`}
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gowalk]');if(t&&S)go('walk')});
+  const st=S.pet.streak||0;return `<div class="box remindbox"><div class="row" style="gap:10px;align-items:center">${petHTML(S.pet,52,{bob:true})}<div class="grow col" style="gap:3px"><b>${esc(S.pet.name)} te está esperando</b><span class="mute small">Todavía no salen a pasear hoy. ¡Un rato basta!</span></div></div></div>`}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-gowalk]');if(t&&S)go('walk');if(e.target.closest&&e.target.closest('#pkGuest'))linkGoogle();if(e.target.closest&&e.target.closest('#pkInvGo'))shareInvite();if(e.target.closest&&e.target.closest('#pkInvSee'))openInvite()});
 function remindSettingsHTML(){const R=remindCfg(),perm=window.Notification?Notification.permission:'unsupported';
   return `<div class="box"><span class="t2">Recordatorios y avisos</span>
   <label class="setrow tgl"><span><b>Recordatorio del paseo diario</b><br><span class="mute small">Si aún no paseas, te aviso a esta hora.</span></span><input type="checkbox" id="rmOn" ${R.on?'checked':''}></label>

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ['landing/**', '**.md']
+    paths-ignore: ['landing/**', '**.md', 'novedades.json']
 concurrency:
   group: apk
   cancel-in-progress: false
@@ -68,3 +68,24 @@ jobs:
           echo "Compilación $N · Nativa $NAT · $TITLE" | tee -a "$GITHUB_STEP_SUMMARY"
           gh release delete apk-latest --yes --cleanup-tag 2>/dev/null || true
           gh release create apk-latest PaseoPet.apk --title "PaseoPet APK 1.0.$N" --notes "APK de PaseoPet para instalar directo en Android. Compilación $N. Nativa $NAT. Commit: ${GITHUB_SHA:0:12}. Último cambio: $TITLE. SHA256 de la firma: $SHA"
+          echo "$NAT" > /tmp/nativa
+      - name: Novedades para la app (archivo del sitio, sin consultar GitHub desde cada teléfono)
+        run: |
+          NAT=$(cat /tmp/nativa)
+          git fetch -q origin main
+          git checkout -q -B main origin/main
+          python3 - "$NAT" "${{ github.run_number }}" <<'PY'
+          import json,subprocess,sys
+          out=subprocess.run(['git','log','-60','--format=%h%x1f%s%x1f%cI'],capture_output=True,text=True).stdout
+          l=[]
+          for ln in out.splitlines():
+              s,t,d=ln.split('\x1f')
+              if t.startswith('Merge ') or t=='Novedades de la app':continue
+              l.append({'s':s[:7],'t':t.strip(),'d':d})
+              if len(l)>=25:break
+          json.dump({'nativa':int(sys.argv[1]),'apk':int(sys.argv[2]),'l':l},open('novedades.json','w'),ensure_ascii=False,separators=(',',':'))
+          PY
+          git add novedades.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Novedades de la app"
+          git push -q origin main || (git pull -q --rebase origin main && git push -q origin main) || echo "No se pudo subir novedades.json"

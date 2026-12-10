@@ -1,7 +1,21 @@
-/* PaseoPet · service worker: notificaciones, recordatorio diario y futuros avisos push.
-   No guarda la app en caché: siempre carga la versión más reciente desde internet. */
-self.addEventListener('install',e=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+/* PaseoPet · service worker: notificaciones, recordatorio diario, avisos push y copia sin conexión.
+   Siempre pide primero la versión más reciente a internet; si no hay señal (o tarda mucho),
+   abre la última copia guardada en el teléfono. */
+const CACHE='paseopet-v1';
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','icon-192.png']).catch(()=>{})))});
+self.addEventListener('activate',e=>e.waitUntil((async()=>{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('paseopet-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
+const FB_LIB=/^https:\/\/www\.gstatic\.com\/firebasejs\//;
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;let u;try{u=new URL(r.url)}catch(x){return}
+  /* librerías de Firebase: cada versión tiene su propia dirección, se guardan y se reutilizan */
+  if(FB_LIB.test(r.url)){e.respondWith(caches.open(CACHE).then(async c=>{const hit=await c.match(r);if(hit)return hit;const res=await fetch(r);if(res.ok)c.put(r,res.clone());return res}));return}
+  if(u.origin!==self.location.origin)return;
+  const nav=r.mode==='navigate';
+  const root=/\/(index\.html)?$/.test(u.pathname);const key=nav&&root?new Request('./'):nav?new Request(u.pathname):(u.pathname.endsWith('novedades.json')?new Request('novedades.json'):r);
+  e.respondWith((async()=>{const c=await caches.open(CACHE);
+    const net=fetch(r).then(res=>{if(res&&res.ok&&res.type==='basic')c.put(key,res.clone()).catch(()=>{});return res});
+    const slow=new Promise(ok=>setTimeout(ok,nav?4500:6000,'lento'));
+    try{const w=await Promise.race([net,slow]);if(w!=='lento')return w;const hit=await c.match(key);if(hit){net.catch(()=>{});return hit}return await net}
+    catch(x){const hit=await c.match(key,{ignoreSearch:true});if(hit)return hit;throw x}})())});
 const ICON='icon-192.png';
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('paseopet-sw',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 async function kvGet(k){const db=await idb();return new Promise(res=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}
