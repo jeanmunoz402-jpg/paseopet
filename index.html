@@ -3778,7 +3778,7 @@ async function novFetch(force){try{const c=JSON.parse(localStorage.getItem('pp_n
 function novDate(d){try{return new Date(d).toLocaleDateString('es-CL',{day:'numeric',month:'short'})}catch(e){return''}}
 function novListHTML(l){return l.map(x=>`<div class="listrow"><div class="col" style="gap:2px"><b>${esc(x.t)}</b><span class="mute small">${esc(novDate(x.d))}</span></div></div>`).join('')}
 function openNovedades(){const l=NOV.l||[];sheet(`<div class="t1">NOVEDADES</div><div class="small">Todo lo que cambia en PaseoPet queda registrado aquí. Los cambios llegan solos a la web y a la app de Android.</div>
-  <div class="box dark small" style="gap:4px">${inApk()&&NATI.vn?`<span>App de Android: versión <b>${esc(NATI.vn)}</b>${UPD.latest&&+NATI.vc<UPD.latest?' · <b style="color:var(--gold)">hay una más nueva</b>':' · al día'}</span>`:''}<span>Versión del juego: <b>${esc(NOV.load||'—')}</b>${l[0]?` del ${esc(novDate(l[0].d))}`:''}</span></div>
+  <div class="box dark small" style="gap:4px">${inApk()&&NATI.vn?`<span>App de Android: versión <b>${esc(NATI.vn)}</b>${UPD.latest&&+NATI.vc<UPD.latest?' · <b style="color:var(--gold)">hay una más nueva</b>':' · al día'}</span><button class="btn sm o" data-updnow="1" style="margin-top:4px">${UPD.latest&&+NATI.vc<UPD.latest?'Actualizar la app':'Buscar actualización'}</button>`:''}<span>Versión del juego: <b>${esc(NOV.load||'—')}</b>${l[0]?` del ${esc(novDate(l[0].d))}`:''}</span></div>
   ${l.length?novListHTML(l.slice(0,20)):'<div class="mute small">No se pudo cargar el historial. Revisa tu conexión.</div>'}<button class="btn" id="nvC">Cerrar</button>`,sh=>{sh.querySelector('#nvC').onclick=closeSheet;if(l[0]){S.novSeen=l[0].s;save()}})}
 async function novCheck(){const l=await novFetch();if(!l||!l.length)return;NOV.l=l;if(!NOV.load)NOV.load=l[0].s;
   if(!S||!S.onboarded)return;if(!S.novSeen){S.novSeen=l[0].s;save();return}
@@ -3849,20 +3849,25 @@ document.addEventListener('pointerdown',uiRipple,true);
 
 /* ===== Actualización del APK ===== */
 const UPD={latest:0,st:'',shown:false,checking:false,waitPerm:false};
-async function apkLatest(){try{const c=JSON.parse(localStorage.getItem('pp_apk_latest')||'null');if(c&&c.n&&Date.now()-c.t<3*3600e3)return c.n}catch(e){}
+async function apkLatest(force){try{const c=JSON.parse(localStorage.getItem('pp_apk_latest')||'null');if(!force&&c&&c.n&&Date.now()-c.t<10*60e3)return c.n}catch(e){}
   try{const r=await fetch('novedades.json?'+Math.floor(Date.now()/60e3),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&+j.nativa){const n=+j.nativa;try{localStorage.setItem('pp_apk_latest',JSON.stringify({n,t:Date.now()}))}catch(e){}return n}}}catch(e){}
   try{const r=await fetch('https://api.github.com/repos/jeanmunoz402-jpg/paseopet/releases/tags/apk-latest',{cache:'no-store'});if(!r.ok)return 0;const j=await r.json();const bd=String(j.body||'')+' '+String(j.name||''),m=/Nativa (\d+)/.exec(bd)||/Compilaci[oó]n (\d+)/.exec(bd);const n=m?+m[1]:0;try{localStorage.setItem('pp_apk_latest',JSON.stringify({n,t:Date.now()}))}catch(e){}return n}catch(e){return 0}}
 async function apkUpdCheck(){if(!NAT||UPD.checking||UPD.shown||NATI.store==='play')return;UPD.checking=true;const n=await apkLatest();UPD.checking=false;UPD.latest=n;const vc=+NATI.vc||0;if(!n||(vc&&vc>=n))return;
   let snz=0;try{snz=+localStorage.getItem('pp_upd_snz')||0}catch(e){}if(Date.now()<snz)return;UPD.shown=true;
   for(let i=0;i<40;i++){if(S&&S.onboarded&&$('#sheetWrap').hidden&&!$('#o-casa:not([hidden])'))break;await sleep(1500)}apkUpdSheet()}
 const UPD_TXT={dl:'Descargando la versión nueva… Puedes ver el avance en las notificaciones.',ready:'Se abrió el instalador. Toca «Actualizar» para terminar. PaseoPet se cerrará y volverá actualizada.',perm:'Android pide permiso para instalar. Activa «Permitir de esta fuente» y vuelve a PaseoPet: la instalación sigue sola.',err:'No se pudo descargar. Revisa tu conexión e inténtalo otra vez.',gone:'Vuelve a tocar «Actualizar ahora».'};
+/* buscar actualización a mano (Novedades y Ajustes) */
+async function apkUpdNow(){if(!inApk()){toast('Esto es para la app de Android','phone');return}if(NATI.store==='play'){toast('Actualiza PaseoPet desde Google Play','phone');return}
+  toast('Buscando actualización…','phone');const n=await apkLatest(true);UPD.latest=n;const vc=+NATI.vc||0;
+  if(n&&vc<n){try{localStorage.removeItem('pp_upd_snz')}catch(e){}closeSheet();setTimeout(apkUpdSheet,250)}else toast(n?'Tienes la última versión de la app':'No se pudo revisar. Revisa tu conexión.','phone',n?'#2CE6A6':'#FFC93C')}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-updnow]'))apkUpdNow()});
 function apkUpdSheet(){const auto=!!NATI.upd,cur=NATI.vn?`Tienes la versión ${esc(NATI.vn)}. `:'';
   sheet(`<div class="t1" style="color:var(--gold)">ACTUALIZA TU APP</div>
   <div>${cur}Hay una versión nueva de la app PaseoPet${UPD.latest?` (1.0.${UPD.latest})`:''} con las últimas mejoras y arreglos. Actualízala para que todo funcione bien.</div>
   ${auto?`<button class="btn o big" id="updGo">Actualizar ahora</button><div class="box dark small" id="updSt">Se descarga y se abre el instalador de Android. Solo tienes que tocar «Actualizar».</div>`
   :`<a class="btn o big" id="updGo" href="${APK_URL}" target="_blank" rel="noopener" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Descargar actualización</a><div class="box dark small" style="gap:4px"><b>Cómo instalarla</b><span>1. Toca «Descargar actualización».</span><span>2. Abre el archivo PaseoPet.apk que se descargó.</span><span>3. Toca «Actualizar». No pierdes tu progreso.</span></div><div class="mute small">Desde esta versión, las próximas se instalan con un solo toque.</div>`}
   <button class="btn" id="updLater">Más tarde</button>`,sh=>{
-  sh.querySelector('#updLater').onclick=()=>{try{localStorage.setItem('pp_upd_snz',String(Date.now()+12*3600e3))}catch(e){}closeSheet()};
+  sh.querySelector('#updLater').onclick=()=>{try{localStorage.setItem('pp_upd_snz',String(Date.now()+3*3600e3))}catch(e){}closeSheet()};
   if(auto)sh.querySelector('#updGo').onclick=e=>{e.currentTarget.disabled=true;e.currentTarget.textContent='Descargando…';natSend({t:'update',url:APK_URL});UPD.st='dl';const st=sh.querySelector('#updSt');if(st)st.textContent=UPD_TXT.dl}})}
 function apkUpdMsg(st){UPD.st=st;UPD.waitPerm=st==='perm';const el=$('#updSt');if(el)el.textContent=UPD_TXT[st]||'';const b=$('#updGo');if(b&&(st==='err'||st==='gone'||st==='perm')){b.disabled=false;b.textContent=st==='perm'?'Actualizar ahora':'Reintentar'}
   if(!el&&(st==='ready'||st==='err'))toast(st==='ready'?'Toca «Actualizar» en el instalador':'No se pudo descargar la actualización',st==='ready'?'bell':'gps','#FFC93C')}
@@ -6397,6 +6402,7 @@ function renderSettings(){const p=S.pet;let acct='';
    ${MODE!=='local'?`<button class="setrow" id="stCode">${ico('amigo')}<span><b>Mi código de amigo</b><br><span class="mute small">${myCode()}</span></span><span class="chev">►</span></button>`:''}
    <button class="setrow" id="stDon">${ico('heart')}<span><b>Apoyar PaseoPet</b><br><span class="mute small">Donación voluntaria</span></span><span class="chev">►</span></button>
     ${isIOS()&&!isApp()?`<button class="setrow" id="stIos">${ico('star')}<span><b>Agregar la app a tu iPhone</b><br><span class="mute small">Ícono en tu inicio y pantalla completa</span></span><span class="chev">►</span></button>`:''}
+    ${inApk()&&NATI.store!=='play'?`<button class="setrow" data-updnow="1">${ico('phone')}<span><b>Actualizar la app</b><br><span class="mute small">${NATI.vn?'Tienes la '+esc(NATI.vn)+' · ':''}busca e instala la versión nueva</span></span><span class="chev">►</span></button>`:''}
     <button class="setrow" id="stNov">${ico('star')}<span><b>Novedades y versión</b><br><span class="mute small">Todo lo nuevo en PaseoPet${inApk()&&NATI.vn?' · app '+esc(NATI.vn):''}</span></span><span class="chev">►</span></button>
      <button class="setrow" id="stGift">${ico('star')}<span><b>Canjear código</b><br><span class="mute small">Si te regalaron un código, úsalo aquí</span></span><span class="chev">►</span></button>
      ${!inApk()&&!isIOS()?`<button class="setrow" id="stApk">${ico('star')}<span><b>Descargar la app para Android</b><br><span class="mute small">${isAndroid()?'Pantalla completa, avisos y GPS en segundo plano':'Copia el enlace y ábrelo en tu Android'}</span></span><span class="chev">►</span></button>`:''}</div>
