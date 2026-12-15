@@ -2,6 +2,7 @@ package cl.paseopet.app;
 
 import android.Manifest;
 import android.app.Notification;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
@@ -15,6 +16,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -30,7 +33,13 @@ public class WalkService extends Service implements LocationListener {
     static WalkService inst;
     static String petName = "tu perro";
     static final ArrayList<double[]> PTS = new ArrayList<>();
+    /** Distancia medida por el propio teléfono (mismos filtros que la app), para mostrarla en la notificación. */
+    static double distM = 0;
+    private static double[] lastP = null;
+    private static long walkStart = 0;
+    private long notifAt = 0;
     private LocationManager lm;
+    private PowerManager.WakeLock cpu;
 
     static boolean hasFine(Context c) {
         return Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -62,11 +71,34 @@ public class WalkService extends Service implements LocationListener {
         if (inst != null && !walking) inst.stopSelf();
     }
 
-    static void setWalking(boolean on, String name) {
+    static void setWalking(Context c, boolean on, String name) {
         if (name != null && !name.isEmpty()) petName = name;
         WalkService s = inst;
-        if (s == null) return;
-        s.toggle(on);
+        if (s != null) { s.toggle(on); return; }
+        // El servicio no estaba corriendo (el sistema lo cerró o faltaba el permiso al abrir):
+        // se marca el paseo y se vuelve a iniciar, así igual graba con la pantalla apagada.
+        if (on) {
+            walking = true;
+            resetWalk();
+            ensure(c);
+        } else {
+            walking = false;
+        }
+    }
+
+    private static void resetWalk() {
+        synchronized (PTS) { PTS.clear(); }
+        distM = 0;
+        lastP = null;
+        walkStart = System.currentTimeMillis();
+    }
+
+    static boolean batteryFree(Context c) {
+        try {
+            if (Build.VERSION.SDK_INT < 23) return true;
+            PowerManager pm = (PowerManager) c.getSystemService(POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName());
+        } catch (Exception e) { return true; }
     }
 
     static String pointsSince(long since) {
@@ -114,6 +146,7 @@ public class WalkService extends Service implements LocationListener {
                     any = true;
                 }
                 listening = any;
+                holdCpu(walking);
                 if (any) {
                     Location best = null;
                     for (String pr : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
@@ -128,9 +161,25 @@ public class WalkService extends Service implements LocationListener {
                 lm.removeUpdates(this);
                 listening = false;
             }
+            if (listening) holdCpu(walking);
         } catch (SecurityException | IllegalArgumentException e) {
             listening = false;
         }
+    }
+
+    private void holdCpu(boolean on) {
+        try {
+            if (on) {
+                if (cpu == null) {
+                    PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                    cpu = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PaseoPet:paseo");
+                    cpu.setReferenceCounted(false);
+                }
+                if (!cpu.isHeld()) cpu.acquire(4 * 60 * 60 * 1000L);
+            } else if (cpu != null && cpu.isHeld()) {
+                cpu.release();
+            }
+        } catch (Exception ignored) {}
     }
 
     private void push(Location l) {
@@ -159,7 +208,11 @@ public class WalkService extends Service implements LocationListener {
         b.setSmallIcon(R.drawable.ic_stat).setOngoing(true).setContentIntent(openApp(this))
          .setContentTitle(walking ? "Paseo en curso con " + petName : "PaseoPet está abierto")
          .setContentText(walking ? "El GPS sigue grabando aunque apagues la pantalla." : "Listo para pasear.");
-        if (walking) { b.setUsesChronometer(true).setWhen(System.currentTimeMillis()); }
+        if (walking) {
+            b.setUsesChronometer(true).setWhen(walkStart > 0 ? walkStart : System.currentTimeMillis());
+            b.setContentText(String.format(java.util.Locale.US, "%.2f km", distM / 1000).replace('.', ',') + " · sigue grabando con la pantalla apagada");
+            b.setOnlyAlertOnce(true);
+        }
         return b.build();
     }
 
@@ -176,15 +229,42 @@ public class WalkService extends Service implements LocationListener {
     private void toggle(boolean on) {
         if (on == walking) return;
         walking = on;
-        if (on) synchronized (PTS) { PTS.clear(); }
+        if (on) resetWalk();
         listen();
+        if (!on) holdCpu(false);
         goForeground();
+    }
+
+    /** Suma la distancia con los mismos filtros de la app: precisión ≤ 50 m, sin saltos de más de 12 m/s. */
+    private void addDist(Location l) {
+        if (l.hasAccuracy() && l.getAccuracy() > 50) return;
+        double[] p = {l.getLatitude(), l.getLongitude(), l.getTime()};
+        if (lastP == null) { lastP = p; return; }
+        float[] r = new float[1];
+        Location.distanceBetween(lastP[0], lastP[1], p[0], p[1], r);
+        double dt = (p[2] - lastP[2]) / 1000.0;
+        if (dt <= 0) return;
+        if (r[0] / dt > 12) return;
+        if (r[0] < 3) return;
+        distM += r[0];
+        lastP = p;
+        long now = SystemClock.elapsedRealtime();
+        if (now - notifAt > 15000) {
+            notifAt = now;
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null) nm.notify(7, build());
+            } catch (Exception ignored) {}
+        }
     }
 
     @Override
     public void onLocationChanged(Location l) {
-        if (walking) synchronized (PTS) {
-            if (PTS.size() < 30000) PTS.add(new double[]{l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 30, l.getTime()});
+        if (walking) {
+            synchronized (PTS) {
+                if (PTS.size() < 30000) PTS.add(new double[]{l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 30, l.getTime()});
+            }
+            addDist(l);
         }
         push(l);
     }
@@ -203,6 +283,7 @@ public class WalkService extends Service implements LocationListener {
     public void onDestroy() {
         try { lm.removeUpdates(this); } catch (Exception ignored) {}
         listening = false;
+        holdCpu(false);
         walking = false;
         if (inst == this) inst = null;
         super.onDestroy();

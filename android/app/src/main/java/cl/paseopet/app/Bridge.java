@@ -53,6 +53,9 @@ final class Bridge {
             o.put("store", BuildConfig.STORE);
             o.put("bg", bgOn(c));
             o.put("svc", WalkService.inst != null);
+            o.put("bat", WalkService.batteryFree(c));
+            o.put("walking", WalkService.walking);
+            o.put("km", Math.round(WalkService.distM) / 1000.0);
             return o.toString();
         } catch (Exception e) {
             return "{\"t\":\"status\",\"v\":2}";
@@ -71,7 +74,7 @@ final class Bridge {
             if ("sched".equals(t)) {
                 Notifs.schedule(c, o.optJSONArray("list"));
             } else if ("walk".equals(t)) {
-                WalkService.setWalking(o.optBoolean("on"), o.optString("name", null));
+                WalkService.setWalking(c, o.optBoolean("on"), o.optString("name", null));
             } else if ("gps".equals(t)) {
                 WalkService.setWarm(c, o.optBoolean("on"));
             } else if ("pull".equals(t)) {
@@ -95,6 +98,13 @@ final class Bridge {
                 if (!"play".equals(BuildConfig.STORE) && url.startsWith("https://github.com/jeanmunoz402-jpg/paseopet/releases/")) Updater.start(c, url);
             } else if ("updresume".equals(t)) {
                 if (!"play".equals(BuildConfig.STORE)) Updater.resume(c);
+            } else if ("osbat".equals(t)) {
+                // Batería: en Android 12+ la ficha de la app tiene «Batería → Sin restricciones»;
+                // en versiones anteriores, la lista de optimización de batería.
+                Intent i = Build.VERSION.SDK_INT >= 31
+                        ? new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.getPackageName()))
+                        : new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                open(c, i);
             } else if ("osloc".equals(t)) {
                 // Abre los ajustes para arreglar el GPS: "gps" = Ubicación del teléfono
                 // apagada; cualquier otro valor = permiso de ubicación de la app.

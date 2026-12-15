@@ -3723,8 +3723,21 @@ const NGPS={on:false,last:0,fix:null,wait:[]};
 const ngpsOk=()=>NAT&&!!NATI.ngps;
 const ngpsFresh=()=>ngpsOk()&&Date.now()-NGPS.last<6000;
 function ngpsOn(on){if(!ngpsOk()||NGPS.on===on)return;NGPS.on=on;natSend({t:'gps',on})}
+/* ===== Paseo con la pantalla apagada: avisos según dónde corre la app ===== */
+function bgTips(){if(!WK||!$('#sheetWrap').hidden)return;const now=Date.now();
+  if(NPORT){/* APK: la optimización de batería puede cortar el GPS en algunos teléfonos */
+    if(NATI&&NATI.bat===false&&now-(S.batTipAt||0)>5*864e5){S.batTipAt=now;save();
+      sheet(`<div class="t1">PASEO CON PANTALLA APAGADA</div><div>Tu teléfono está ahorrando batería con PaseoPet y puede cortar el GPS cuando apagas la pantalla.</div><div class="banner small">Abre los ajustes, entra en <b>Batería</b> y elige <b>Sin restricciones</b> (o «No optimizar»). Luego vuelve a PaseoPet: el paseo sigue grabando.</div><button class="btn o big" id="btGo">Abrir ajustes de batería</button><button class="btn" id="btX">Ahora no</button>`,sh=>{sh.querySelector('#btGo').onclick=()=>{natSend({t:'osbat'});closeSheet()};sh.querySelector('#btX').onclick=closeSheet})}
+    return}
+  if(S.webBgTip)return;S.webBgTip=1;save();
+  const android=/Android/i.test(navigator.userAgent),ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  sheet(`<div class="t1">DEJA LA PANTALLA ENCENDIDA</div><div>En el navegador, el teléfono pausa el GPS si apagas la pantalla o cambias de app. PaseoPet mantiene la pantalla encendida mientras paseas.</div>${android?`<div class="banner small">Para pasear con la pantalla apagada, instala la app de PaseoPet para Android: graba el recorrido aunque guardes el teléfono en el bolsillo.</div><a class="btn o big" href="${APK_URL}" target="_blank" rel="noopener" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Descargar la app</a>`:ios?'<div class="banner small">En iPhone, deja PaseoPet abierto con la pantalla encendida. Si la apagas, el tramo sin GPS se cuenta en línea recta al volver.</div>':''}<button class="btn" id="wbX">Entendido</button>`,sh=>{sh.querySelector('#wbX').onclick=closeSheet})}
+let HID_AT=0;
+document.addEventListener('visibilitychange',()=>{if(NPORT||!WK)return;if(document.visibilityState==='hidden')HID_AT=Date.now();else if(HID_AT){const m=Math.round((Date.now()-HID_AT)/60e3);HID_AT=0;if(m>=1)setTimeout(()=>toast(`El navegador pausó el GPS ${m} min. Ese tramo se cuenta en línea recta.`,'gps','#FFC93C'),800)}});
 function ngpsFix(o){if(!(isFinite(o.lat)&&isFinite(o.lng)))return;const f={lat:+o.lat,lng:+o.lng,acc:+o.acc||30,ts:Date.now()};NGPS.last=Date.now();NGPS.fix=f;lastFix=f;
-  if(WK){try{onFix({coords:{latitude:f.lat,longitude:f.lng,accuracy:f.acc},timestamp:+o.ts||Date.now()})}catch(e){}}
+  if(WK){const ts=+o.ts||Date.now();
+    if(WK.fixTs&&ts-WK.fixTs>4000&&NPORT){if(Date.now()-(WK.pullAt||0)>1500){WK.pullAt=Date.now();natSend({t:'pull',since:WK.fixTs})}}
+    else{try{onFix({coords:{latitude:f.lat,longitude:f.lng,accuracy:f.acc},timestamp:ts})}catch(e){}}}
   else if(tab==='walk'&&!PLAN.checking&&PLAN.gps!==undefined&&(!PLAN.gps||PLAN.gps.err||f.acc<=PLAN.gps.acc||Date.now()-(PLAN.gps.ts||0)>4000)){PLAN.gps={...f};try{updatePreGps()}catch(e){}}
   const w=NGPS.wait;NGPS.wait=[];w.forEach(fn=>{try{fn(f)}catch(e){}})}
 function ngpsGet(timeout){return new Promise(res=>{const t0=Date.now();let best=NGPS.fix&&Date.now()-NGPS.fix.ts<15000?NGPS.fix:null;if(best&&best.acc<=60)return res({...best});ngpsOn(true);
@@ -3738,7 +3751,8 @@ function natMsg(d){let o=null;try{o=typeof d==='string'?JSON.parse(d):d}catch(e)
  else if(o.t==='pts')natPts(o.pts)
  else if(o.t==='upd')apkUpdMsg(o.st)
   else if(o.t==='status'){NATI=o;try{if(!UPD.shown)apkUpdCheck()}catch(e){}try{if((o.loc===false||o.gps===false)&&!APK_GPS_WARN&&(tab==='walk'||WK)&&$('#sheetWrap').hidden){APK_GPS_WARN=true;gpsFail(o.loc===false?'denied':'unavailable')}else if(o.loc&&o.fine===false&&!APK_FINE_WARN&&(tab==='walk'||WK)&&$('#sheetWrap').hidden){APK_FINE_WARN=true;gpsFail('coarse')}}catch(e){}if(!$('#s-settings')||$('#s-settings').hidden)return;try{if(tab==='settings')renderSettings()}catch(e){}}}
-function natPts(pts){if(!WK||!Array.isArray(pts)||!pts.length)return;let n=0;
+function natPts(pts){if(!WK||!Array.isArray(pts)||!pts.length)return;let n=0;WK.pullAt=0;
+ pts=pts.slice().sort((a,b)=>a[3]-b[3]);
  for(const q of pts){const[la,ln,ac,ts]=q;if(!(ts>(WK.fixTs||0)))continue;try{onFix({coords:{latitude:la,longitude:ln,accuracy:ac},timestamp:ts})}catch(e){}n++}
  if(n){persistActive();try{updateLive()}catch(e){}}}
 function natSchedule(){if(S.natOff||!S.onboarded)return[];const L=[],now=Date.now(),nm=(S.pet&&S.pet.name)||'tu perro';
@@ -3751,7 +3765,7 @@ function natSchedule(){if(S.natOff||!S.onboarded)return[];const L=[],now=Date.no
  return L}
 function natSync(){if(!NPORT)return;natSend({t:'sched',list:natSchedule()});natSend({t:'walk',on:!!WK,name:(S.pet&&S.pet.name)||''});if(WK)natSend({t:'pull',since:WK.fixTs||0})}
 function natWalk(on){if(!NPORT)return;natSend({t:'walk',on:!!on,name:(S.pet&&S.pet.name)||''})}
-document.addEventListener('visibilitychange',()=>{if(!NPORT)return;if(document.visibilityState==='visible'){natSend({t:'status'});if(WK)natSend({t:'pull',since:WK.fixTs||0})}else natSend({t:'sched',list:natSchedule()})});
+document.addEventListener('visibilitychange',()=>{if(!NPORT)return;if(document.visibilityState==='visible'){natSend({t:'status'});if(WK){natWalk(true);natSend({t:'pull',since:WK.fixTs||0})}}else{natSend({t:'sched',list:natSchedule()});if(WK)natWalk(true)}});
 /* ===== APK de Android ===== */
 
 /* ===== Novedades y versión: cada cambio publicado queda registrado (historial de GitHub) ===== */
@@ -4891,6 +4905,7 @@ function startWalk(resume){
   {const lc=$('#liveCv');if(lc&&!lc._tap){lc._tap=1;lc.addEventListener('click',liveTap)}}
   $('#o-live').hidden=false;$('#o-live').classList.toggle('eco',!!S.eco);$('#ecoBtn').textContent=S.eco?'VER MAPA':'AHORRO';renderEvBtns();updateLive();
   startWatch();requestWake();persistActive();natWalk(true);
+  if(!resume)setTimeout(bgTips,1800);
   if(!resume){toast('¡Paseo iniciado! Detente un minuto en las huellas verdes para olfatear y desenterrar botín','play');bark(2,.8)}
 }
 function startWatch(){stopWatch();if(!navigator.geolocation)return;try{watchId=navigator.geolocation.watchPosition(p=>{if(ngpsFresh())return;onFix(p)},e=>{if(ngpsFresh())return;$('#gpsPill').textContent=e.code===1?'SIN PERMISO':'SIN SEÑAL';if(e.code===1)gpsFail('denied',()=>startWatch());else if(e.code===2)setTimeout(()=>{if(WK)startWatch()},5000)},{enableHighAccuracy:true,maximumAge:0,timeout:30000})}catch(e){}}
