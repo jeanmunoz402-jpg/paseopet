@@ -29,9 +29,19 @@ jobs:
         if: steps.ks.outputs.cache-hit != 'true'
         run: keytool -genkeypair -keystore android/app/release.jks -alias paseopet -keyalg RSA -keysize 2048 -validity 10000 -storepass paseopet-ks -keypass paseopet-ks -dname "CN=PaseoPet, O=PaseoPet, C=CL"
       - name: Llave de subida a Google Play (secreto del repositorio)
-        env: { UPLOAD_KS_B64: '${{ secrets.PLAY_UPLOAD_KS }}' }
+        env: { UPLOAD_KS_B64: '${{ secrets.PLAY_UPLOAD_KS }}', UPLOAD_PASS: '${{ secrets.PLAY_UPLOAD_PASS }}' }
         run: |
-          if [ -n "$UPLOAD_KS_B64" ]; then echo "$UPLOAD_KS_B64" | base64 -d > android/app/upload.jks; echo "Llave de subida: lista" >> "$GITHUB_STEP_SUMMARY"; else echo "Sin llave de subida: el AAB de Play sale sin firmar" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -n "$UPLOAD_KS_B64" ]; then
+            # se quitan espacios, saltos de línea y comillas que se cuelan al copiar y pegar
+            printf '%s' "$UPLOAD_KS_B64" | tr -d ' \r\n\t"' | base64 -d > android/app/upload.jks 2>/dev/null || true
+            if keytool -list -keystore android/app/upload.jks -storepass "$UPLOAD_PASS" -alias upload >/dev/null 2>&1; then
+              echo "Llave de subida: lista" >> "$GITHUB_STEP_SUMMARY"
+            else
+              rm -f android/app/upload.jks
+              echo "::warning::La llave de subida (PLAY_UPLOAD_KS / PLAY_UPLOAD_PASS) no se pudo leer: el AAB de Play sale sin firmar"
+              echo "Llave de subida: no se pudo leer (revisa los secretos). El AAB sale sin firmar" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else echo "Sin llave de subida: el AAB de Play sale sin firmar" >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Compilar
         working-directory: android
         env: { RUN_NUM: '${{ github.run_number }}', UPLOAD_PASS: '${{ secrets.PLAY_UPLOAD_PASS }}' }
